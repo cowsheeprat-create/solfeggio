@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Solfeggio & Sacred Tone Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .app {
+      margin: 2rem 1rem;
+      padding: 1.75rem;
+      background: radial-gradient(circle at top, #1f2937, #020617);
+      border-radius: 1.25rem;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+      max-width: 760px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 0.4rem;
+      font-size: 1.7rem;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #9ca3af;
+      margin-bottom: 1.5rem;
+    }
+
+    .tones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .tone-card {
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 0.9rem;
+      padding: 0.8rem 0.9rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .tone-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.2rem;
+    }
+
+    .tone-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .tone-freq {
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+
+    .tone-meaning {
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+
+    .toggle-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+
+    /* Simple switch style */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 22px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #4b5563;
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background: linear-gradient(90deg, #22c55e, #0ea5e9);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    .switch-label {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      margin-right: 0.35rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 0.45rem 1.2rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      background: #1d4ed8;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.5);
+      white-space: nowrap;
+    }
+
+    .btn.secondary {
+      background: #111827;
+      color: #e5e7eb;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Solfeggio & Sacred Tone Generator</h1>
+    <div class="subtitle">
+      Toggle any combination of tones • “Play All” mixes all frequencies (linear superposition)
+    </div>
+
+    <div class="controls">
+      <button id="playAllBtn" class="btn">
+        ▶️ Play All
+      </button>
+      <button id="stopAllBtn" class="btn secondary">
+        ⏹️ Stop All
+      </button>
+    </div>
+
+    <div id="tonesContainer" class="tones"></div>
+
+    <div class="status" id="statusText">
+      Audio is idle.
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIG: Solfeggio + “sacred” / meditative frequencies ---
+    // Associations are traditional / symbolic, not medical claims.
+    const sacredTones = [
+      // Earth / Schumann
+      { freq: 7.83,   label: "7.83 Hz",  meaning: "Schumann resonance (Earth EM field, mostly inaudible)" },
+
+      // Core Solfeggio + 432
+      { freq: 174,    label: "174 Hz",   meaning: "Pain relief, grounding (trad.)" },
+      { freq: 285,    label: "285 Hz",   meaning: "Tissue healing, safety (trad.)" },
+      { freq: 396,    label: "396 Hz",   meaning: "Liberating guilt & fear" },
+      { freq: 417,    label: "417 Hz",   meaning: "Facilitating change" },
+      { freq: 432,    label: "432 Hz",   meaning: "Alt. tuning, “heart-centered”" },
+      { freq: 528,    label: "528 Hz",   meaning: "Transformation (often cited in sound healing)" },
+      { freq: 639,    label: "639 Hz",   meaning: "Relationships, connection" },
+      { freq: 741,    label: "741 Hz",   meaning: "Intuition, problem solving" },
+      { freq: 852,    label: "852 Hz",   meaning: "Spiritual order, awakening" },
+      { freq: 963,    label: "963 Hz",   meaning: "Oneness, unity" },
+
+      // Extra meditative / “sacred” tones in common use
+      { freq: 108,    label: "108 Hz",   meaning: "Sacred number, meditative focus" },
+      { freq: 111,    label: "111 Hz",   meaning: "Chant, introspection" },
+      { freq: 136.1,  label: "136.1 Hz", meaning: "“Om” / Earth year (trad. tuning)" },
+      { freq: 222,    label: "222 Hz",   meaning: "Harmony, balance (symbolic)" },
+      { freq: 333,    label: "333 Hz",   meaning: "Alignment, guidance (symbolic)" },
+      { freq: 444,    label: "444 Hz",   meaning: "Alt. reference tuning, “angelic”" },
+      { freq: 555,    label: "555 Hz",   meaning: "Change, transition (symbolic)" },
+      { freq: 777,    label: "777 Hz",   meaning: "Spiritual insight (symbolic)" }
+    ];
+
+    let audioCtx = null;
+    const activeTones = new Map(); // freq -> { osc, gain }
+
+    const tonesContainer = document.getElementById("tonesContainer");
+    const playAllBtn = document.getElementById("playAllBtn");
+    const stopAllBtn = document.getElementById("stopAllBtn");
+    const statusText = document.getElementById("statusText");
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function updateStatus() {
+      const count = activeTones.size;
+      if (count === 0) {
+        statusText.textContent = "Audio is idle.";
+      } else if (count === 1) {
+        statusText.textContent = "Playing 1 tone.";
+      } else {
+        statusText.textContent = `Playing ${count} tones.`;
+      }
+    }
+
+    function startTone(freq) {
+      if (activeTones.has(freq)) return;
+
+      const ctx = ensureAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.value = freq;
+
+      // Scale volume by number of defined tones so that "Play All" remains comfortable.
+      // Example: with 18 tones, each ≈ 0.03 gain.
+      const baseTotalLoudness = 0.6; // tweak overall intensity here
+      gain.gain.value = baseTotalLoudness / sacredTones.length;
+
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+
+      activeTones.set(freq, { osc, gain });
+      updateStatus();
+    }
+
+    function stopTone(freq) {
+      const tone = activeTones.get(freq);
+      if (!tone || !audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      // Smooth fade out
+      tone.gain.gain.setTargetAtTime(0, now, 0.05);
+      tone.osc.stop(now + 0.12);
+
+      activeTones.delete(freq);
+      updateStatus();
+    }
+
+    function stopAllTones() {
+      for (const [freq] of activeTones) {
+        stopTone(freq);
+      }
+      // Also uncheck switches
+      document.querySelectorAll(".tone-toggle").forEach((input) => {
+        input.checked = false;
+      });
+      updateStatus();
+    }
+
+    function playAllTones() {
+      sacredTones.forEach((tone) => {
+        startTone(tone.freq);
+      });
+      // Check all switches
+      document.querySelectorAll(".tone-toggle").forEach((input) => {
+        input.checked = true;
+      });
+      updateStatus();
+    }
+
+    function createToneCards() {
+      sacredTones.forEach((tone) => {
+        const card = document.createElement("div");
+        card.className = "tone-card";
+
+        const header = document.createElement("div");
+        header.className = "tone-header";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "tone-name";
+        nameEl.textContent = tone.label;
+
+        const freqEl = document.createElement("div");
+        freqEl.className = "tone-freq";
+        freqEl.textContent = `${tone.freq} Hz`;
+
+        header.appendChild(nameEl);
+        header.appendChild(freqEl);
+
+        const meaningEl = document.createElement("div");
+        meaningEl.className = "tone-meaning";
+        meaningEl.textContent = tone.meaning;
+
+        const toggleWrapper = document.createElement("div");
+        toggleWrapper.className = "toggle-wrapper";
+
+        const switchLabel = document.createElement("span");
+        switchLabel.className = "switch-label";
+        switchLabel.textContent = "Off / On";
+
+        const switchEl = document.createElement("label");
+        switchEl.className = "switch";
+
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.className = "tone-toggle";
+        input.dataset.freq = tone.freq;
+
+        const slider = document.createElement("span");
+        slider.className = "slider";
+
+        switchEl.appendChild(input);
+        switchEl.appendChild(slider);
+
+        toggleWrapper.appendChild(switchLabel);
+        toggleWrapper.appendChild(switchEl);
+
+        card.appendChild(header);
+        card.appendChild(meaningEl);
+        card.appendChild(toggleWrapper);
+
+        tonesContainer.appendChild(card);
+
+        input.addEventListener("change", () => {
+          const freq = parseFloat(input.dataset.freq);
+          if (input.checked) {
+            startTone(freq);
+          } else {
+            stopTone(freq);
+          }
+        });
+      });
+    }
+
+    // Initialize UI
+    createToneCards();
+    updateStatus();
+
+    playAllBtn.addEventListener("click", () => {
+      playAllTones();
+    });
+
+    stopAllBtn.addEventListener("click", () => {
+      stopAllTones();
+    });
+  </script>
+</body>
+</html>
